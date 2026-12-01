@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import { AddToListButton } from '../components/AddToListButton'
 import { CollectionCard } from '../components/CollectionCard'
+import { CoverArt } from '../components/CoverArt'
 import { Avatar } from '../components/Avatar'
 import { MediaCard } from '../components/MediaCard'
 import { EmptyState, PageHeader } from '../components/PageHeader'
@@ -10,7 +11,8 @@ import { StatusTabs } from '../components/StatusTabs'
 import { useStatusParam, type ListTab } from '../hooks/useStatusParam'
 import { ApiError, api } from '../lib/api'
 import { entryTab, isUpcoming, byReleaseDate } from '../lib/release'
-import type { CollectionSummary, ListEntry, ListStatus, Profile } from '../types'
+import { plural } from '../lib/insights'
+import type { CollectionSummary, ListEntry, ListStatus, Profile, TasteOverlap } from '../types'
 
 const EMPTY_MESSAGES: Record<ListTab, string> = {
   want: 'Nothing in their backlog right now.',
@@ -24,7 +26,7 @@ export function FriendList() {
   // What the last load found, and for which friend: going to another friend's page shows it loading
   // rather than the last one's backlog.
   const [loaded, setLoaded] = useState<
-    | { id: string; friend: FriendProfile | null; entries: ListEntry[] }
+    | { id: string; friend: FriendProfile | null; entries: ListEntry[]; overlap: TasteOverlap | null }
     | { id: string; error: 'not-friends' | 'failed' }
     | null
   >(null)
@@ -33,6 +35,7 @@ export function FriendList() {
   const error = current && 'error' in current ? current.error : null
   const friend = current && 'friend' in current ? current.friend : null
   const entries = current && 'entries' in current ? current.entries : []
+  const overlap = current && 'overlap' in current ? current.overlap : null
   const [status, setStatus] = useStatusParam()
   // The status of what's already on your own list, by media item id, so their cards show it.
   const [listed, setListed] = useState<Map<string, ListStatus>>(new Map())
@@ -41,7 +44,7 @@ export function FriendList() {
     if (!id) return
     let cancelled = false
     api
-      .get<{ friend: FriendProfile | null; entries: ListEntry[] }>(`/api/friends/${id}/list`)
+      .get<{ friend: FriendProfile | null; entries: ListEntry[]; overlap: TasteOverlap | null }>(`/api/friends/${id}/list`)
       .then((list) => !cancelled && setLoaded({ id, ...list }))
       .catch(
         (failure) =>
@@ -72,6 +75,7 @@ export function FriendList() {
   return (
     <div>
       <FriendHeader id={id!} friend={friend} view="backlog" />
+      {overlap && <OverlapPanel overlap={overlap} name={friend?.username ?? 'They'} />}
 
       <div className="list-toolbar">
         <StatusTabs status={status} onChange={setStatus} countFor={countFor} />
@@ -115,6 +119,32 @@ export function FriendList() {
 }
 
 type FriendProfile = Pick<Profile, 'id' | 'username' | 'avatarUrl'>
+
+// How their list lines up with yours, when there's enough of both to compare.
+function OverlapPanel({ overlap, name }: { overlap: TasteOverlap; name: string }) {
+  const { shared, bothFinished, bothWant } = overlap
+  return (
+    <section className="overlap-panel">
+      <p>
+        <strong>You and {name} share {plural(shared, 'title')}</strong>
+        {bothFinished > 0 && <>, and you've both finished {bothFinished}</>}.
+        {bothWant.length > 0 && <> Neither of you has started:</>}
+      </p>
+      {bothWant.length > 0 && (
+        <ul className="overlap-titles">
+          {bothWant.map((item) => (
+            <li key={item.id}>
+              <span className="insight-cover">
+                <CoverArt media={item} />
+              </span>
+              <span>{item.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 // Shared by a friend's backlog and lists: who they are, and tabs between the two.
 function FriendHeader({

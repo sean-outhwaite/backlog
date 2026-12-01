@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard'
 import { DemoStart } from './pages/DemoStart'
 import { Friends } from './pages/Friends'
 import { FriendCollections, FriendList } from './pages/FriendList'
+import { Insights } from './pages/Insights'
 import { InviteRedeem } from './pages/InviteRedeem'
 import { Lists } from './pages/Lists'
 import { Notifications } from './pages/Notifications'
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/lists/:id" element={<CollectionPage />} />
           <Route path="/recommendations" element={<Recommendations />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/insights" element={<Insights />} />
         </Route>
       </Route>
 

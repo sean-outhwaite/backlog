@@ -242,3 +242,27 @@ export interface FriendsPick {
   mediaItem: MediaItem
   pickedBy: { friend: Pick<Profile, 'id' | 'username' | 'avatarUrl'>; note: string | null; addedAt: string }[]
 }
+
+// A title as the Insights page shows it.
+export type InsightItem = Pick<MediaItem, 'title' | 'type' | 'kind' | 'coverImageUrl'> & { mediaItemId: string }
+
+// One card on the Insights page. The server only sends a card once there's enough for it to say
+// something (see computeInsights in server/src/lib/insights.ts).
+export type Insight =
+  | { kind: 'mix'; total: number; finished: number; byType: Record<MediaType, number> }
+  | { kind: 'oldestWaiting'; item: InsightItem; days: number }
+  | { kind: 'stalled'; items: Array<{ item: InsightItem; days: number }> }
+  | { kind: 'flow'; months: Array<{ month: string; added: number; finished: number }>; added: number; finished: number }
+  | { kind: 'decades'; byType: Array<{ type: MediaType; decade: number; count: number; share: number }> }
+  | { kind: 'finishTime'; byType: Array<{ type: MediaType; medianDays: number; count: number }> }
+  | {
+      kind: 'closest'
+      items: Array<{ item: InsightItem; done: number; total: number; unit: 'volume' | 'season' | 'episode' }>
+    }
+
+// How a friend's list lines up with yours; null when there's too little to compare.
+export interface TasteOverlap {
+  shared: number
+  bothFinished: number
+  bothWant: MediaItem[]
+}

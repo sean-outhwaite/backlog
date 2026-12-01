@@ -7,6 +7,7 @@ import { collectionsRouter } from './routes/collections.js'
 import { cronRouter } from './routes/cron.js'
 import { demoRouter } from './routes/demo.js'
 import { friendsRouter } from './routes/friends.js'
+import { insightsRouter } from './routes/insights.js'
 import { invitePageRouter } from './routes/invitePage.js'
 import { invitesRouter } from './routes/invites.js'
 import { listsRouter } from './routes/lists.js'
@@ -36,6 +37,7 @@ app.use('/api/recommendations', requireAuth, recommendationsRouter)
 app.use('/api/notifications', requireAuth, notificationsRouter)
 app.use('/api/collections', requireAuth, collectionsRouter)
 app.use('/api/push', requireAuth, pushRouter)
+app.use('/api/insights', requireAuth, insightsRouter)
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   // Body parsers flag client errors (too large, malformed) as `expose`; pass those through as-is.

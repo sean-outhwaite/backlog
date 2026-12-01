@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js'
 import { areFriends } from '../lib/friendship.js'
 import { withProgress } from '../lib/series.js'
 import { collectionSummaries } from '../lib/collections.js'
+import { tasteOverlap } from '../lib/insights.js'
 
 export const friendsRouter = Router()
 
@@ -35,15 +36,23 @@ friendsRouter.get(
     }
 
     // The profile is only for the page's heading; fetched alongside the list so it costs no extra round trip.
-    const [friend, entries] = await Promise.all([
+    // Your own list too, for how it lines up with theirs.
+    const [friend, entries, mine] = await Promise.all([
       prisma.profile.findUnique({ where: { id: friendId }, select: { id: true, username: true, avatarUrl: true } }),
       prisma.listEntry.findMany({
         where: { userId: friendId },
         include: { mediaItem: true },
         orderBy: { addedAt: 'desc' },
       }),
+      prisma.listEntry.findMany({ where: { userId }, select: { mediaItemId: true, status: true } }),
     ])
-    res.json({ friend, entries: await withProgress(entries) })
+    const overlap = tasteOverlap(mine, entries)
+    const byId = new Map(entries.map((entry) => [entry.mediaItemId, entry.mediaItem]))
+    res.json({
+      friend,
+      entries: await withProgress(entries),
+      overlap: overlap && { ...overlap, bothWant: overlap.bothWant.slice(0, 4).map((id) => byId.get(id)!) },
+    })
   }),
 )
 
