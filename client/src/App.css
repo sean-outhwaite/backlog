@@ -5072,3 +5072,362 @@ html:has(.modal-dialog[open]) {
     opacity: 1;
   }
 }
+
+/* ---------- Insights ---------- */
+
+/* The menu's one link, matching the buttons around it (base button styles in index.css). */
+a.user-menu-item {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+a.user-menu-item:hover {
+  background: var(--surface-hover);
+}
+
+/* The backlog's line from Insights, beside its heading (in a .page-header-row). On narrow
+   screens it wraps under the heading as plain text, so it costs a line rather than a box. */
+.insight-line {
+  flex: 0 1 300px;
+  align-self: center;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: rise-in 0.4s ease-out both;
+  transition: background 0.15s;
+}
+
+.insight-line:has(.insight-line-text:hover) {
+  background: var(--surface-hover);
+}
+
+.insight-line > .icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.insight-line-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Small, tucked into the corner, so it doesn't make the box any taller. */
+.insight-line-dismiss {
+  width: 28px;
+  height: 28px;
+  margin: -6px -10px -6px 0;
+  border-radius: 8px;
+}
+
+.insight-line-dismiss .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.insight-line-more {
+  font-size: 13px;
+  color: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .insight-line {
+    flex-basis: 100%;
+    margin: -24px 0 20px;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .insight-line:has(.insight-line-text:hover) {
+    background: none;
+  }
+
+  .insight-line-dismiss {
+    margin: -4px -6px -4px 0;
+  }
+
+  .insight-line-text {
+    display: block;
+  }
+
+  .insight-line-more {
+    margin-left: 6px;
+    white-space: nowrap;
+  }
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.insight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  animation: rise-in 0.4s ease-out both;
+}
+
+.insight-card + .insight-card {
+  margin-top: 0;
+}
+
+.insight-card--wide {
+  grid-column: 1 / -1;
+}
+
+.insight-label {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.insight-headline {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--text-h);
+}
+
+.insight-sub {
+  margin: -8px 0 0;
+  font-size: 14px;
+}
+
+.insight-title-row,
+.insight-type-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.insight-cover {
+  flex-shrink: 0;
+  width: 44px;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-hover);
+}
+
+.insight-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.insight-cover .cover-placeholder span {
+  display: none;
+}
+
+.insight-title-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+}
+
+.insight-title-text strong {
+  color: var(--text-h);
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insight-type-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.insight-progress {
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.insight-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.insight-mix-bar {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+}
+
+.insight-mix-bar span {
+  flex-basis: 0;
+  min-width: 6px;
+  border-radius: 4px;
+}
+
+.insight-mix--movie {
+  background: var(--accent);
+}
+.insight-mix--tv {
+  background: var(--cool);
+}
+.insight-mix--book {
+  background: var(--gold);
+}
+/* Violet: the theme's other warm colours are taken by the accent in dark mode. */
+.insight-mix--game {
+  background: #8b5cf6;
+}
+
+.insight-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.insight-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.insight-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.insight-flow {
+  display: flex;
+  gap: 8px;
+  height: 150px;
+}
+
+.insight-flow-month {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.insight-flow-bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.insight-flow-bars span {
+  position: relative;
+  width: min(40%, 28px);
+  border-radius: 4px 4px 0 0;
+}
+
+.insight-flow-bars em {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-bottom: 2px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.insight-flow-added {
+  background: var(--smoke);
+}
+
+.insight-flow-finished {
+  background: var(--accent);
+}
+
+.insight-flow-label {
+  font-size: 12px;
+  text-align: center;
+}
+
+/* How a friend's list lines up with yours, above their backlog. */
+.overlap-panel {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.overlap-panel p {
+  margin: 0;
+}
+
+.overlap-panel strong {
+  color: var(--text-h);
+}
+
+.overlap-titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overlap-titles li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.overlap-titles .insight-cover {
+  width: 32px;
+}

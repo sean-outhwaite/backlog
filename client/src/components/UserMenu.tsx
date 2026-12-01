@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { usePopover } from '../hooks/usePopover'
 import { Avatar } from './Avatar'
 import { AvatarDialog } from './AvatarDialog'
-import { CameraIcon, LogOutIcon } from './icons'
+import { CameraIcon, ChartIcon, LogOutIcon } from './icons'
 
 // Avatar button in the header; sign out lives behind it so it's not one stray click away.
 export function UserMenu() {
@@ -37,6 +38,10 @@ export function UserMenu() {
           <p className="user-menu-signed-in">
             Signed in as <strong>{profile?.username}</strong>
           </p>
+          <Link to="/insights" className="user-menu-item" onClick={() => setOpen(false)}>
+            <ChartIcon />
+            Insights
+          </Link>
           {/* The demo account is shared, so it has no photo to change, and leaving it is the banner's
               Sign up button rather than signing out. */}
           {isDemo ? (
@@ -49,7 +54,6 @@ export function UserMenu() {
                   setOpen(false)
                   setEditingPhoto(true)
                 }}
-                autoFocus
               >
                 <CameraIcon />
                 {profile?.avatarUrl ? 'Change avatar' : 'Add an avatar'}
