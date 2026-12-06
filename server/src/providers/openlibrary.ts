@@ -256,6 +256,14 @@ async function bestsellers(): Promise<MediaSearchResult[]> {
     .map(toSearchResult)
 }
 
+async function trending(): Promise<MediaSearchResult[]> {
+  const response = await openLibraryFetch(
+    `${OPEN_LIBRARY_BASE}/trending/weekly.json?limit=20&lang=en&fields=${SEARCH_FIELDS}`,
+  )
+  const data = (await response.json()) as OpenLibraryTrendingResponse
+  return data.works.map(toSearchResult)
+}
+
 export const openLibraryProvider: MediaProvider = {
   async search(query) {
     const url = new URL(`${OPEN_LIBRARY_BASE}/search.json`)
@@ -270,14 +278,20 @@ export const openLibraryProvider: MediaProvider = {
     return data.docs.map(toSearchResult)
   },
   // The NYT bestsellers when there's a key: Open Library's own trending works are mostly the same
-  // self-help classics week after week.
+  // self-help classics week after week. Those are still the fallback when the bestsellers fail or
+  // come back empty (NYT is retiring its API in January 2027, and a key left set mustn't blank
+  // the list).
   async popular() {
-    if (bestsellersEnabled()) return bestsellers()
-    const response = await openLibraryFetch(
-      `${OPEN_LIBRARY_BASE}/trending/weekly.json?limit=20&lang=en&fields=${SEARCH_FIELDS}`,
-    )
-    const data = (await response.json()) as OpenLibraryTrendingResponse
-    return data.works.map(toSearchResult)
+    if (bestsellersEnabled()) {
+      try {
+        const results = await bestsellers()
+        if (results.length > 0) return results
+        console.warn('NYT bestsellers matched no Open Library works; using trending works')
+      } catch (error) {
+        console.warn('NYT bestsellers failed; using trending works:', error)
+      }
+    }
+    return trending()
   },
   async getSeries(externalId) {
     const url = new URL(`${OPEN_LIBRARY_BASE}/search.json`)

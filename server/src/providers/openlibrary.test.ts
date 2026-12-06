@@ -217,6 +217,7 @@ describe('matchBestsellers', () => {
 describe('openLibraryProvider.popular', () => {
   afterEach(() => {
     delete env.nytApiKey
+    vi.restoreAllMocks()
   })
 
   it("uses Open Library's trending works without an NYT key", async () => {
@@ -260,5 +261,27 @@ describe('openLibraryProvider.popular', () => {
     const urls = fetchMock.mock.calls.map(([url]) => new URL(String(url)))
     expect(urls[0].searchParams.get('api-key')).toBe('nyt-key')
     expect(urls[1].searchParams.get('q')).toContain('isbn:(111 OR 222)')
+  })
+
+  it("falls back to Open Library's trending works when NYT fails", async () => {
+    env.nytApiKey = 'nyt-key'
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubRoutes([
+      [/api\.nytimes\.com/, 410, { fault: 'gone' }],
+      [/\/trending\/weekly\.json/, 200, { works: [{ key: '/works/OL1W', title: 'Atomic Habits' }] }],
+    ])
+    const results = await openLibraryProvider.popular()
+    expect(results.map((r) => r.title)).toEqual(['Atomic Habits'])
+  })
+
+  it("falls back to Open Library's trending works when no bestseller matches", async () => {
+    env.nytApiKey = 'nyt-key'
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubFetch([
+      [/api\.nytimes\.com/, { results: { lists: [] } }],
+      [/\/trending\/weekly\.json/, { works: [{ key: '/works/OL1W', title: 'Atomic Habits' }] }],
+    ])
+    const results = await openLibraryProvider.popular()
+    expect(results.map((r) => r.title)).toEqual(['Atomic Habits'])
   })
 })
