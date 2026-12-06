@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // env.ts throws at import without the other providers' API keys, which Open Library doesn't use.
 vi.mock('../lib/env.js', () => ({ env: {} }))
 
-const { env } = (await import('../lib/env.js')) as unknown as { env: { nytApiKey?: string } }
-const { bestsellerQuery, matchBestsellers, openLibraryProvider } = await import('./openlibrary.js')
+const { bestsellerQuery, matchBestsellers, oneByAuthorOrSeries, openLibraryProvider } = await import('./openlibrary.js')
 
 // Answers each request with the first route whose pattern its URL matches.
 function stubFetch(routes: [RegExp, unknown][]) {
@@ -187,7 +186,19 @@ describe('bestsellerQuery', () => {
       { title: 'WTF AMERICA?!', author: 'Ben Meiselas, Brett Meiselas', isbns: ['222'] },
     ])
     expect(query).toBe(
-      'isbn:(111 OR 222) OR (title:"the keeper s son" AND author:douglas) OR (title:"wtf america" AND author:meiselas)',
+      'isbn:(111 OR 222) OR (title:"the keepers son" AND author:douglas) OR (title:"wtf america" AND author:meiselas)',
+    )
+  })
+
+  it('drops apostrophes, curly ones too, and takes the first of authors joined by "&"', () => {
+    const query = bestsellerQuery([
+      { title: 'Mr. Penumbra’s 24-Hour Bookstore', author: 'Robin Sloan', isbns: [] },
+      { title: 'Chain Reaction', author: 'Lee Child & Andrew Child', isbns: [] },
+      { title: 'The Murder Trial', author: 'James Patterson&Nancy Allen', isbns: [] },
+    ])
+    expect(query).toBe(
+      '(title:"mr penumbras 24 hour bookstore" AND author:sloan) OR (title:"chain reaction" AND author:child) OR ' +
+        '(title:"the murder trial" AND author:patterson)',
     )
   })
 })
@@ -212,53 +223,108 @@ describe('matchBestsellers', () => {
     )
     expect(matched.map((doc) => doc.key)).toEqual(['/works/B', '/works/A'])
   })
+
+  it('matches a title with an apostrophe', () => {
+    const docs = [{ key: '/works/P', title: "Mr. Penumbra's 24-hour bookstore", author_name: ['Robin Sloan'] }]
+    expect(matchBestsellers([book('Mr. Penumbra’s 24-Hour Bookstore', 'Robin Sloan')], docs)).toHaveLength(1)
+  })
+})
+
+describe('oneByAuthorOrSeries', () => {
+  it('keeps the first work of each series and of each lead author', () => {
+    const docs = [
+      { key: '/works/SUNRISE', title: 'Sunrise on the Reaping', author_name: ['Suzanne Collins'] },
+      { key: '/works/CALAMITY', title: 'The Calamity Club', author_name: ['Kathryn Stockett'] },
+      // No series data, as for The Hunger Games on Open Library: the author catches it.
+      { key: '/works/HG', title: 'The Hunger Games', author_name: ['Suzanne Collins'] },
+      { key: '/works/RR', title: 'Red Rising', author_name: ['Pierce Brown'], series_key: ['OL2L', 'OL3L'] },
+      // Same series under a co-author's name first: the series catches it.
+      { key: '/works/GS', title: 'Golden Son', author_name: ['P. Brown'], series_key: ['OL3L'] },
+      { key: '/works/ANON', title: 'Anonymous', series_key: [] },
+      { key: '/works/ANON2', title: 'Anonymous Two' },
+    ]
+    expect(oneByAuthorOrSeries(docs).map((doc) => doc.key)).toEqual([
+      '/works/SUNRISE',
+      '/works/CALAMITY',
+      '/works/RR',
+      '/works/ANON',
+      '/works/ANON2',
+    ])
+  })
 })
 
 describe('openLibraryProvider.popular', () => {
   afterEach(() => {
-    delete env.nytApiKey
+    vi.restoreAllMocks()
   })
 
-  it("uses Open Library's trending works without an NYT key", async () => {
-    const fetchMock = stubFetch([
-      [/\/trending\/weekly\.json/, { works: [{ key: '/works/OL1W', title: 'Atomic Habits' }] }],
-    ])
-    const results = await openLibraryProvider.popular()
-    expect(results.map((r) => r.title)).toEqual(['Atomic Habits'])
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+  const chart = (...entries: [string, string][]) => ({
+    feed: { results: entries.map(([name, artistName]) => ({ name, artistName })) },
   })
 
-  it('uses the NYT bestsellers with covers, matched to works in one search, with a key', async () => {
-    env.nytApiKey = 'nyt-key'
-    const overview = {
-      results: {
-        lists: [
-          {
-            list_name_encoded: 'combined-print-and-e-book-fiction',
-            books: [
-              { title: 'VERITY', author: 'Colleen Hoover', primary_isbn13: '111', isbns: [{ isbn13: '111' }] },
-              { title: 'THE HOLLOW', author: 'Michael Connelly', primary_isbn13: '222', isbns: [{ isbn13: '222' }] },
-            ],
-          },
-        ],
-      },
-    }
+  it('uses the Apple Books chart, matched to works with covers in one search, one per author', async () => {
     const fetchMock = stubFetch([
-      [/api\.nytimes\.com/, overview],
+      [
+        /rss\.marketingtools\.apple\.com/,
+        chart(
+          ['Sunrise on the Reaping (The Hunger Games)', 'Suzanne Collins'],
+          ['The Hollow', 'Michael Connelly'],
+          ['Verity', 'Colleen Hoover'],
+          ['The Hunger Games (Hunger Games, Book One)', 'Suzanne Collins'],
+        ),
+      ],
       [
         /search\.json/,
         {
           docs: [
-            { key: '/works/OL2W', title: 'Verity', isbn: ['111'], cover_i: 5 },
-            { key: '/works/OL3W', title: 'The Hollow', isbn: ['222'] },
+            {
+              key: '/works/OL1W',
+              title: 'The Hunger Games',
+              author_name: ['Suzanne Collins'],
+              cover_i: 1,
+              series_key: ['OL9L'],
+            },
+            { key: '/works/OL2W', title: 'Verity', author_name: ['Colleen Hoover'], cover_i: 2 },
+            { key: '/works/OL3W', title: 'The Hollow', author_name: ['Michael Connelly'] },
+            {
+              key: '/works/OL4W',
+              title: 'Sunrise on the Reaping',
+              author_name: ['Suzanne Collins'],
+              cover_i: 4,
+              series_key: ['OL9L'],
+            },
           ],
         },
       ],
     ])
     const results = await openLibraryProvider.popular()
-    expect(results.map((r) => [r.externalId, r.title])).toEqual([['OL2W', 'Verity']])
-    const urls = fetchMock.mock.calls.map(([url]) => new URL(String(url)))
-    expect(urls[0].searchParams.get('api-key')).toBe('nyt-key')
-    expect(urls[1].searchParams.get('q')).toContain('isbn:(111 OR 222)')
+    expect(results.map((r) => [r.externalId, r.title])).toEqual([
+      ['OL4W', 'Sunrise on the Reaping'],
+      ['OL2W', 'Verity'],
+    ])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const search = new URL(String(fetchMock.mock.calls[1][0]))
+    expect(search.searchParams.get('q')).toContain('(title:"sunrise on the reaping" AND author:collins)')
+  })
+
+  it("falls back to Open Library's trending works when the chart fails", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubRoutes([
+      [/rss\.marketingtools\.apple\.com/, 502, { error: 'bad gateway' }],
+      [/\/trending\/weekly\.json/, 200, { works: [{ key: '/works/OL1W', title: 'Atomic Habits' }] }],
+    ])
+    const results = await openLibraryProvider.popular()
+    expect(results.map((r) => r.title)).toEqual(['Atomic Habits'])
+  })
+
+  it("falls back to Open Library's trending works when nothing on the chart matches", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubFetch([
+      [/rss\.marketingtools\.apple\.com/, chart(['Partita', 'Barbara Kingsolver'])],
+      [/search\.json/, { docs: [] }],
+      [/\/trending\/weekly\.json/, { works: [{ key: '/works/OL1W', title: 'Atomic Habits' }] }],
+    ])
+    const results = await openLibraryProvider.popular()
+    expect(results.map((r) => r.title)).toEqual(['Atomic Habits'])
   })
 })

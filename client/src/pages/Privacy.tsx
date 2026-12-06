@@ -74,8 +74,8 @@ export function Privacy() {
           ). Searches are sent to them from our server, without anything that identifies you.
         </li>
         <li>
-          <strong>The New York Times</strong> supplies the bestseller lists shown under Books before you search (data
-          provided by The New York Times). Our server fetches the lists; nothing about you is sent.
+          <strong>Apple Books</strong>&apos; top charts decide which books are shown under Books before you search. Our
+          server fetches the chart; nothing about you is sent.
         </li>
       </ul>
 

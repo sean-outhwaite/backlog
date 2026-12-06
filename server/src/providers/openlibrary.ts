@@ -1,5 +1,5 @@
 import { env } from '../lib/env.js'
-import { bestsellersEnabled, fetchBestsellers, type Bestseller } from './nyt.js'
+import { fetchBestsellers, type Bestseller } from './appleBooks.js'
 import {
   joinNames,
   parseReleaseDate,
@@ -194,15 +194,18 @@ function seriesPosition(doc: OpenLibrarySearchDoc, seriesKey: string): number | 
   return position && /^\d+(\.\d+)?$/.test(position.trim()) ? Number(position) : null
 }
 
-// The first author's surname: "Michael Douglas with Shane Salerno" -> "douglas".
+// The first author's surname: "Michael Douglas with Shane Salerno" -> "douglas",
+// "Lee Child & Andrew Child" -> "child".
 function leadSurname(author: string): string {
-  const first = author.split(/,| and | with /i)[0]
+  const first = author.split(/,|&| and | with /i)[0]
   return letters(first.trim().split(/\s+/).at(-1) ?? '')
 }
 
-// Words only, for a quoted Solr phrase.
+// Words only, for a quoted Solr phrase. Apostrophes are dropped rather than spaced: the index
+// has "penumbra's" as one word, which "penumbras" matches and "penumbra s" doesn't.
 const phrase = (text: string) =>
   text
+    .replace(/['’]/g, '')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -250,10 +253,35 @@ async function bestsellers(): Promise<MediaSearchResult[]> {
   const response = await openLibraryFetch(url)
   const data = (await response.json()) as OpenLibrarySearchResponse
   // Works without a cover are new to Open Library and usually lack a description and the rest too.
-  return matchBestsellers(books, data.docs)
-    .filter((doc) => doc.cover_i)
+  return oneByAuthorOrSeries(matchBestsellers(books, data.docs).filter((doc) => doc.cover_i))
     .slice(0, POPULAR_LIMIT)
     .map(toSearchResult)
+}
+
+// The highest-ranked work of each series, and of each lead author, only: a new volume or a film
+// sends a whole series up the chart (five Hunger Games books in one week's top 50), and Open
+// Library's series data is patchy (it has none for The Hunger Games), so the author catches what
+// the series key misses. A prolific author's second unrelated book is the price.
+export function oneByAuthorOrSeries(docs: OpenLibrarySearchDoc[]): OpenLibrarySearchDoc[] {
+  const seen = new Set<string>()
+  return docs.filter((doc) => {
+    const author = doc.author_name?.[0]
+    const keys = [
+      ...(doc.series_key ?? []).map((key) => `series:${key}`),
+      ...(author ? [`author:${letters(author)}`] : []),
+    ]
+    if (keys.some((key) => seen.has(key))) return false
+    for (const key of keys) seen.add(key)
+    return true
+  })
+}
+
+async function trending(): Promise<MediaSearchResult[]> {
+  const response = await openLibraryFetch(
+    `${OPEN_LIBRARY_BASE}/trending/weekly.json?limit=20&lang=en&fields=${SEARCH_FIELDS}`,
+  )
+  const data = (await response.json()) as OpenLibraryTrendingResponse
+  return data.works.map(toSearchResult)
 }
 
 export const openLibraryProvider: MediaProvider = {
@@ -269,15 +297,17 @@ export const openLibraryProvider: MediaProvider = {
 
     return data.docs.map(toSearchResult)
   },
-  // The NYT bestsellers when there's a key: Open Library's own trending works are mostly the same
-  // self-help classics week after week.
+  // The Apple Books chart. Open Library's own trending works, mostly the same self-help classics
+  // week after week, are only the fallback for when the chart fails or nothing in it matches.
   async popular() {
-    if (bestsellersEnabled()) return bestsellers()
-    const response = await openLibraryFetch(
-      `${OPEN_LIBRARY_BASE}/trending/weekly.json?limit=20&lang=en&fields=${SEARCH_FIELDS}`,
-    )
-    const data = (await response.json()) as OpenLibraryTrendingResponse
-    return data.works.map(toSearchResult)
+    try {
+      const results = await bestsellers()
+      if (results.length > 0) return results
+      console.warn('Apple Books chart matched no Open Library works; using trending works')
+    } catch (error) {
+      console.warn('Apple Books chart failed; using trending works:', error)
+    }
+    return trending()
   },
   async getSeries(externalId) {
     const url = new URL(`${OPEN_LIBRARY_BASE}/search.json`)
