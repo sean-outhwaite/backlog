@@ -140,7 +140,6 @@ export function SeriesVolumes({ entry, onChanged }: { entry: ListEntry; onChange
         <h3>{capitalize(words.parts)}</h3>
         <span>
           {done} of {out.length} {words.done}
-          {next && done > 0 && <> · next up {words.partLabel(next)}</>}
           {coming && (
             <>
               {' '}

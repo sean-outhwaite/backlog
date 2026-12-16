@@ -143,6 +143,10 @@ export function TvSeasons({ entry, onChanged }: { entry: ListEntry; onChanged: (
   const done = out.filter((season) => season.status === 'done').length
   const next = out.find((season) => season.status !== 'done')
   const current = seasons.find((season) => season.number === selected)
+  // In episode mode the count is the picked season's, matching the episode list above it.
+  const watchedInCurrent = current
+    ? watchedEpisodes(current).filter((n) => n <= current.airedEpisodes).length
+    : 0
 
   return (
     <section className="series-volumes tv-seasons" aria-label="Seasons">
@@ -189,8 +193,9 @@ export function TvSeasons({ entry, onChanged }: { entry: ListEntry; onChanged: (
           <div className="series-volumes-header">
             <h3>Seasons</h3>
             <span>
-              {done} of {out.length} watched
-              {next && done > 0 && <> · next up season {next.number}</>}
+              {tracking === 'episode' && current?.out
+                ? `${watchedInCurrent} of ${current.airedEpisodes} episodes watched`
+                : `${done} of ${out.length} seasons watched`}
               {coming && (
                 <>
                   {' '}
