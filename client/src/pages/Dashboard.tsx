@@ -46,7 +46,6 @@ import { haptic } from '../lib/haptics'
 import { playStartScene } from '../lib/startScene'
 import type { ListEntry, ListStatus, MediaType } from '../types'
 import { HapticSwitch } from '../components/HapticSwitch'
-import { InsightLine } from '../components/InsightLine'
 
 // The moves offered on each tab's cards; the first is the primary action. Start is worded and drawn
 // for the title's type (moveFace).
@@ -253,10 +252,7 @@ export function Dashboard() {
 
   return (
     <div>
-      <div className="page-header-row">
-        <PageHeader title="My backlog" subtitle="Everything you're definitely going to get around to finishing." />
-        <InsightLine />
-      </div>
+      <PageHeader title="My backlog" subtitle="Everything you're definitely going to get around to finishing." />
 
       <div className="list-toolbar">
         <StatusTabs status={status} onChange={setStatus} countFor={countFor} />
